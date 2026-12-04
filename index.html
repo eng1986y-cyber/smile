@@ -1395,8 +1395,6 @@ button:hover{
    ============================== */
 
 #searchLogo.search-logo-inside{
-  display:none !important;
-  opacity:0 !important;
   height:30px;
   width:auto;
   max-width:180px;
@@ -1404,13 +1402,17 @@ button:hover{
   flex-shrink:0;
   margin-left:14px;
   margin-right:8px;
+
+  /* 기본은 로고 영역만 확보, 이미지 없으면 자연스럽게 접힘 */
+  opacity:0;
+  transition:opacity 0.25s ease;
 }
 
 #searchLogo.search-logo-inside.logo-loaded{
-  display:block !important;
-  opacity:1 !important;
+  opacity:1;
 }
 
+/* 모바일 */
 @media(max-width:768px){
 
   #searchLogo.search-logo-inside{
@@ -1455,8 +1457,7 @@ button:hover{
 <!-- 로고 -->
 <img id="searchLogo"
      class="search-logo-inside"
-     alt="사이트 로고"
-     style="display:none; opacity:0;">
+     alt="사이트 로고">
 
       <!-- 입력 -->
       <input
@@ -1954,7 +1955,7 @@ function search(){
 }
 
 /* =========================
-   사이트 로고 안정화
+   사이트 로고 안정화 (개선판)
 ========================= */
 
 (function(){
@@ -1976,61 +1977,86 @@ function search(){
    * 깨진 이미지가 보이는 것을 방지
    */
   logo.classList.remove("logo-loaded");
-  logo.style.display = "none";
-  logo.style.opacity = "0";
 
   /*
    * 로고 표시 함수
+   * - localStorage에 저장된 로고는 "즉시" 표시
+   * - 새 로고는 미리 로딩 후 성공하면 교체
    */
-  function showLogo(url){
+  function showLogo(url, useCacheBust){
 
     if(!url) return;
+
+    // 캐시 버스팅이 필요한 경우 URL 뒤에 타임스탬프 붙임
+    let srcUrl = url;
+
+    if(useCacheBust){
+      const sep = url.includes("?") ? "&" : "?";
+      srcUrl = url + sep + "t=" + Date.now();
+    }
 
     const test = new Image();
 
     test.onload = function(){
 
-      logo.src = url;
+      logo.src = srcUrl;
 
       logo.classList.add("logo-loaded");
-      logo.style.display = "block";
-      logo.style.opacity = "1";
 
       /*
-       * 정상 로드된 주소 저장
+       * 정상 로드된 원본 주소 저장 (캐시버스터 제외)
        */
-      localStorage.setItem(
-        logoKey,
-        url
-      );
+      try{
+        localStorage.setItem(logoKey, url);
+      }catch(e){}
 
     };
 
     test.onerror = function(){
 
       /*
-       * 저장된 로고가 깨졌을 때만 숨김
+       * 새 로고가 실패해도 기존 로고는 유지
+       * (이미 logo-loaded 상태면 아무것도 하지 않음)
        */
-      logo.removeAttribute("src");
-      logo.classList.remove("logo-loaded");
-      logo.style.display = "none";
-      logo.style.opacity = "0";
+      console.warn("로고 로딩 실패:", url);
 
     };
 
-    test.src = url;
+    test.src = srcUrl;
+
   }
 
 
   /*
    * 이전에 정상적으로 보였던 로고가 있으면
-   * Supabase보다 먼저 표시
+   * 먼저 표시 (즉시 표시 → 사용자 경험 개선)
    */
   if(savedLogo){
 
-    showLogo(savedLogo);
+    logo.src = savedLogo;
+    logo.classList.add("logo-loaded");
+
+    /*
+     * 백그라운드에서 한번 더 유효성 검사
+     * (실패해도 기존 표시 유지)
+     */
+    const check = new Image();
+    check.onerror = function(){
+      console.warn("저장된 로고 검증 실패 (표시는 유지):", savedLogo);
+    };
+    check.src = savedLogo + (savedLogo.includes("?") ? "&" : "?") + "t=" + Date.now();
 
   }
+
+  /*
+   * 외부에서 새 로고를 설정할 수 있도록 함수 노출
+   */
+  window.__setSearchLogo = function(url){
+    if(!url) return;
+
+    // 새 로고는 캐시 버스팅 사용
+    showLogo(url, true);
+  };
 
 })();
 
@@ -2389,40 +2415,11 @@ if(ad.type==="sns"){
 
 /* =========================
    최신 사이트 로고
+   (개선: 기존 로고 유지, 새 로고는 백그라운드 검증 후 교체)
 ========================= */
 
-const logo = document.getElementById("searchLogo");
-
-if(logo && s.search_logo){
-
-  const testLogo = new Image();
-
-  testLogo.onload = function(){
-
-    logo.src = s.search_logo;
-
-    logo.classList.add("logo-loaded");
-    logo.style.display = "block";
-    logo.style.opacity = "1";
-
-    localStorage.setItem(
-      "smile_search_logo",
-      s.search_logo
-    );
-
-  };
-
-  testLogo.onerror = function(){
-
-    /*
-     * 최신 주소가 잠시 실패해도
-     * 이미 표시된 기존 로고는 건드리지 않음
-     */
-
-  };
-
-  testLogo.src = s.search_logo;
-
+if(s.search_logo && typeof window.__setSearchLogo === "function"){
+  window.__setSearchLogo(s.search_logo);
 }
 
 if(s.banner_img){
