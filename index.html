@@ -1362,32 +1362,66 @@ button:hover{
    상품주소복사 버튼
 ========================= */
 
-/* ===== 검색창 로고 (완전 재설계) ===== */
+/* ===== 검색창 로고 안정화 ===== */
 
-/* 기본 상태: 로고 없음 = 영역 자체가 안 보임 */
-#searchLogo.search-logo-inside{
-  display:none;
+.search-logo-inside{
+  display:block;
   height:22px;
   width:auto;
   max-width:160px;
   flex-shrink:0;
   object-fit:contain;
-  margin-left:12px;
-  margin-right:6px;
-}
-
-/* 로고 로딩 성공 시에만 표시 */
-#searchLogo.search-logo-inside.logo-loaded{
-  display:block;
+  opacity:1 !important;
+  visibility:visible;
+  transition:none;
 }
 
 @media(max-width:768px){
-  #searchLogo.search-logo-inside{
+
+  .search-logo-inside{
+    display:block;
     height:17px;
+    width:auto;
     max-width:120px;
+    flex-shrink:0;
+    opacity:1 !important;
+    visibility:visible;
+  }
+
+}
+
+/* ==============================
+   로고 깜빡임 / 깨진 이미지 방지
+   ============================== */
+
+#searchLogo.search-logo-inside{
+  height:30px;
+  width:auto;
+  max-width:180px;
+  object-fit:contain;
+  flex-shrink:0;
+  margin-left:14px;
+  margin-right:8px;
+
+  /* 기본은 로고 영역만 확보, 이미지 없으면 자연스럽게 접힘 */
+  opacity:0;
+  transition:opacity 0.25s ease;
+}
+
+#searchLogo.search-logo-inside.logo-loaded{
+  opacity:1;
+}
+
+/* 모바일 */
+@media(max-width:768px){
+
+  #searchLogo.search-logo-inside{
+    height:22px;
+    max-width:130px;
     margin-left:8px;
     margin-right:5px;
   }
+
 }
 
 </style>
@@ -1420,7 +1454,7 @@ button:hover{
 
     <div class="search-box-inner">
 
-<!-- 로고: 로딩 성공 시에만 표시됨 -->
+<!-- 로고 -->
 <img id="searchLogo"
      class="search-logo-inside"
      alt="사이트 로고">
@@ -1920,109 +1954,108 @@ function search(){
   alert("검색 결과가 없습니다.");
 }
 
-/* ==========================================
-   검색창 로고 로직 (완전 재설계)
-
-   핵심 원칙:
-   1. 로고는 "로딩 성공한 경우에만" 표시한다
-   2. 로딩 실패/URL 없음 → 아예 표시하지 않는다 (빈 사각형 X)
-   3. localStorage 캐시는 "검증 후" 사용한다
-   4. 새 로고는 항상 캐시버스팅으로 로딩한다
-   ========================================== */
+/* =========================
+   사이트 로고 안정화 (개선판)
+========================= */
 
 (function(){
 
   const logo = document.getElementById("searchLogo");
+
   if(!logo) return;
 
-  const LOGO_KEY = "smile_search_logo_v2";
-  const OLD_LOGO_KEY = "smile_search_logo"; // 이전 버전 키 정리
+  const logoKey = "smile_search_logo";
 
-  // 이전 버전 키 삭제 (혹시 남아있을 수 있는 깨진 캐시 제거)
-  try{ localStorage.removeItem(OLD_LOGO_KEY); }catch(e){}
+  /*
+   * 마지막으로 정상적으로 표시된 로고
+   */
+  const savedLogo =
+    localStorage.getItem(logoKey);
 
-  // 로고 표시 제어 함수들
-  function showLogo(src){
-    if(!logo || !src) return false;
-    logo.src = src;
-    logo.classList.add("logo-loaded");
-    return true;
-  }
+  /*
+   * 처음에는 로고를 숨김
+   * 깨진 이미지가 보이는 것을 방지
+   */
+  logo.classList.remove("logo-loaded");
 
-  function hideLogo(){
-    if(!logo) return;
-    logo.removeAttribute("src");
-    logo.classList.remove("logo-loaded");
-  }
+  /*
+   * 로고 표시 함수
+   * - localStorage에 저장된 로고는 "즉시" 표시
+   * - 새 로고는 미리 로딩 후 성공하면 교체
+   */
+  function showLogo(url, useCacheBust){
 
-  // 캐시버스팅 URL 생성
-  function cacheBust(url){
-    if(!url) return "";
-    const sep = url.includes("?") ? "&" : "?";
-    return url + sep + "v=" + Date.now();
-  }
+    if(!url) return;
 
-  // URL이 유효한지 사전 검증 후 로딩
-  function loadAndShow(url, { useCacheBust = true, saveCache = true } = {}){
-    if(!url || typeof url !== "string" || !url.trim()) return;
+    // 캐시 버스팅이 필요한 경우 URL 뒤에 타임스탬프 붙임
+    let srcUrl = url;
 
-    const finalUrl = useCacheBust ? cacheBust(url.trim()) : url.trim();
+    if(useCacheBust){
+      const sep = url.includes("?") ? "&" : "?";
+      srcUrl = url + sep + "t=" + Date.now();
+    }
 
     const test = new Image();
 
     test.onload = function(){
-      // 로딩 성공 → 실제 로고 표시
-      if(showLogo(finalUrl) && saveCache){
-        try{
-          // 캐시에는 원본 URL 저장 (캐시버스터 제외)
-          localStorage.setItem(LOGO_KEY, url.trim());
-        }catch(e){}
-      }
+
+      logo.src = srcUrl;
+
+      logo.classList.add("logo-loaded");
+
+      /*
+       * 정상 로드된 원본 주소 저장 (캐시버스터 제외)
+       */
+      try{
+        localStorage.setItem(logoKey, url);
+      }catch(e){}
+
     };
 
     test.onerror = function(){
-      // 로딩 실패 → 캐시 삭제하고 로고 숨김 (깨진 이미지 방지)
-      console.warn("[로고] 로딩 실패:", url);
-      try{
-        localStorage.removeItem(LOGO_KEY);
-      }catch(e){}
-      hideLogo();
+
+      /*
+       * 새 로고가 실패해도 기존 로고는 유지
+       * (이미 logo-loaded 상태면 아무것도 하지 않음)
+       */
+      console.warn("로고 로딩 실패:", url);
+
     };
 
-    test.src = finalUrl;
+    test.src = srcUrl;
+
   }
 
-  // 1단계: localStorage에 저장된 로고가 있으면 먼저 시도
-  // (단, 반드시 검증 후 표시 — 실패하면 숨김)
-  let savedLogo = null;
-  try{
-    savedLogo = localStorage.getItem(LOGO_KEY);
-  }catch(e){}
 
+  /*
+   * 이전에 정상적으로 보였던 로고가 있으면
+   * 먼저 표시 (즉시 표시 → 사용자 경험 개선)
+   */
   if(savedLogo){
-    loadAndShow(savedLogo, { useCacheBust: false, saveCache: false });
+
+    logo.src = savedLogo;
+    logo.classList.add("logo-loaded");
+
+    /*
+     * 백그라운드에서 한번 더 유효성 검사
+     * (실패해도 기존 표시 유지)
+     */
+    const check = new Image();
+    check.onerror = function(){
+      console.warn("저장된 로고 검증 실패 (표시는 유지):", savedLogo);
+    };
+    check.src = savedLogo + (savedLogo.includes("?") ? "&" : "?") + "t=" + Date.now();
+
   }
 
-  // 2단계: 외부에서 새 로고를 설정할 수 있도록 노출
-  // (Supabase에서 s.search_logo를 받아와서 호출)
+  /*
+   * 외부에서 새 로고를 설정할 수 있도록 함수 노출
+   */
   window.__setSearchLogo = function(url){
-    if(!url || typeof url !== "string" || !url.trim()){
-      // URL이 없으면 로고 영역 자체를 숨김
-      hideLogo();
-      return;
-    }
+    if(!url) return;
 
-    // 이전에 저장된 로고와 동일하면 스킵 (불필요한 재로딩 방지)
-    let current = null;
-    try{ current = localStorage.getItem(LOGO_KEY); }catch(e){}
-
-    if(current === url.trim()){
-      // 이미 같은 로고가 캐시되어 있으면 그대로 유지
-      return;
-    }
-
-    // 새 로고 로딩 (캐시버스팅 사용)
-    loadAndShow(url, { useCacheBust: true, saveCache: true });
+    // 새 로고는 캐시 버스팅 사용
+    showLogo(url, true);
   };
 
 })();
@@ -2381,7 +2414,8 @@ if(ad.type==="sns"){
     const s=settings[0];
 
 /* =========================
-   최신 사이트 로고 (검증된 로딩)
+   최신 사이트 로고
+   (개선: 기존 로고 유지, 새 로고는 백그라운드 검증 후 교체)
 ========================= */
 
 if(s.search_logo && typeof window.__setSearchLogo === "function"){
