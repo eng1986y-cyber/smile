@@ -3,6 +3,17 @@
 <head>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <meta charset="UTF-8">
+<!-- 파비콘: GitHub Pages /smile/ 하위 경로 기준 상대경로 -->
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png?v=7">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=7">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7">
+<link rel="manifest" href="./manifest.json?v=7">
+<meta name="theme-color" content="#1F883D">
+<meta name="application-name" content="SmileTV">
+<meta name="apple-mobile-web-app-title" content="SmileTV">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>관리자 페이지</title>
 
 <style>
@@ -1462,7 +1473,8 @@ style="background:#ff5c5c;margin-bottom:6px;">
   onchange="uploadSearchLogo(this)">
 
 <img id="searchLogoPreview"
-     style="height:40px;margin-top:5px;">
+     alt="사이트 로고 미리보기"
+     style="height:40px;margin-top:5px;max-width:220px;object-fit:contain;">
 
 </div>
 </div>
@@ -2026,7 +2038,12 @@ if(settings && settings.length>0){
   if(logoInput) logoInput.value = s.search_logo || "";
 
   const logoPreview = document.getElementById("searchLogoPreview");
-  if(logoPreview) logoPreview.src = s.search_logo || "";
+  if(logoPreview){
+    logoPreview.style.display = s.search_logo ? "block" : "none";
+    logoPreview.onerror = () => { logoPreview.style.display = "none"; };
+    logoPreview.onload = () => { logoPreview.style.display = "block"; };
+    logoPreview.src = s.search_logo || "";
+  }
 
   const adsense = document.getElementById("adsenseCode");
   if(adsense) adsense.value = s.adsense_code || "";
@@ -5254,10 +5271,16 @@ const { data, error } = await supabaseClient
 
   const imageUrl = urlData.publicUrl;
 
-  document.getElementById("searchLogoPreview").src = imageUrl;
+  const preview = document.getElementById("searchLogoPreview");
+  preview.onload = () => { preview.style.display = "block"; };
+  preview.onerror = () => {
+    preview.style.display = "none";
+    alert("업로드는 완료됐지만 미리보기를 불러오지 못했습니다. Storage 공개 URL 권한을 확인하세요.");
+  };
+  preview.src = imageUrl;
   document.getElementById("searchLogoInput").value = imageUrl;
 
-  alert("로고 업로드 완료 ✅");
+  alert("로고 업로드 완료 ✅\n사이트 설정 저장 버튼도 눌러야 모든 기기에 반영됩니다.");
 }
 
 async function loadVisitStats(){

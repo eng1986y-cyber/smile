@@ -10,25 +10,17 @@
 
 <meta charset="UTF-8">
 
-<link rel="icon" type="image/x-icon" href="/smile/favicon.ico?v=6">
-<link rel="shortcut icon" type="image/x-icon" href="/smile/favicon.ico?v=6">
-
-<!-- ⭐ 파비콘 (PNG) -->
-<link rel="icon" type="image/png" sizes="32x32" href="/smile/favicon_smile.png?v=6">
-<link rel="icon" type="image/png" sizes="16x16" href="/smile/favicon_smile.png?v=6">
-
-<!-- ⭐ iOS 홈 화면 아이콘 -->
-<link rel="apple-touch-icon" href="/smile/apple-touch-icon.png?v=6">
-
-<!-- ⭐ Android / PWA 매니페스트 -->
-<link rel="manifest" href="/smile/manifest.json?v=6">
-
-<!-- ⭐ 홈 화면 추가 시 앱처럼 실행 -->
+<!-- 파비콘: GitHub Pages /smile/ 하위 경로 기준 상대경로 -->
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png?v=7">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=7">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7">
+<link rel="manifest" href="./manifest.json?v=7">
+<meta name="theme-color" content="#1F883D">
+<meta name="application-name" content="SmileTV">
+<meta name="apple-mobile-web-app-title" content="SmileTV">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="스마일클럽">
-<meta name="application-name" content="스마일클럽">
 
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -1403,9 +1395,9 @@ button:hover{
   margin-left:14px;
   margin-right:8px;
 
-  /* 기본은 로고 영역만 확보, 이미지 없으면 자연스럽게 접힘 */
+  /* 실제 이미지가 로드되면 JS가 logo-loaded 클래스를 추가 */
   opacity:0;
-  transition:opacity 0.25s ease;
+  transition:opacity 0.2s ease;
 }
 
 #searchLogo.search-logo-inside.logo-loaded{
@@ -1957,105 +1949,48 @@ function search(){
 ========================= */
 
 (function(){
-
   const logo = document.getElementById("searchLogo");
+  if (!logo) return;
 
-  if(!logo) return;
+  // 기기별 localStorage에 의존하지 않고 site_settings.search_logo의 공개 URL을 사용합니다.
+  let requestToken = 0;
+  logo.style.display = "none";
 
-  const logoKey = "smile_search_logo";
+  function setSearchLogo(url){
+    const cleanUrl = String(url || "").trim();
+    const token = ++requestToken;
 
-  /*
-   * 마지막으로 정상적으로 표시된 로고
-   */
-  const savedLogo =
-    localStorage.getItem(logoKey);
-
-  /*
-   * 처음에는 로고를 숨김
-   * 깨진 이미지가 보이는 것을 방지
-   */
-  logo.classList.remove("logo-loaded");
-
-  /*
-   * 로고 표시 함수
-   * - localStorage에 저장된 로고는 "즉시" 표시
-   * - 새 로고는 미리 로딩 후 성공하면 교체
-   */
-  function showLogo(url, useCacheBust){
-
-    if(!url) return;
-
-    // 캐시 버스팅이 필요한 경우 URL 뒤에 타임스탬프 붙임
-    let srcUrl = url;
-
-    if(useCacheBust){
-      const sep = url.includes("?") ? "&" : "?";
-      srcUrl = url + sep + "t=" + Date.now();
+    if (!cleanUrl) {
+      logo.removeAttribute("src");
+      logo.classList.remove("logo-loaded");
+      logo.style.display = "none";
+      return;
     }
 
-    const test = new Image();
+    logo.style.display = "block";
+    logo.classList.remove("logo-loaded");
 
-    test.onload = function(){
-
-      logo.src = srcUrl;
-
+    const img = new Image();
+    img.onload = function(){
+      if (token !== requestToken) return;
+      logo.src = img.src;
+      logo.alt = "SmileTV 사이트 로고";
       logo.classList.add("logo-loaded");
-
-      /*
-       * 정상 로드된 원본 주소 저장 (캐시버스터 제외)
-       */
-      try{
-        localStorage.setItem(logoKey, url);
-      }catch(e){}
-
+    };
+    img.onerror = function(){
+      if (token !== requestToken) return;
+      logo.removeAttribute("src");
+      logo.classList.remove("logo-loaded");
+      logo.style.display = "none";
+      console.error("사이트 로고를 불러오지 못했습니다. 관리자 > 사이트 설정에서 로고 URL과 공개 접근 권한을 확인하세요.", cleanUrl);
     };
 
-    test.onerror = function(){
-
-      /*
-       * 새 로고가 실패해도 기존 로고는 유지
-       * (이미 logo-loaded 상태면 아무것도 하지 않음)
-       */
-      console.warn("로고 로딩 실패:", url);
-
-    };
-
-    test.src = srcUrl;
-
+    // 공개 URL을 그대로 사용하고 캐시만 갱신합니다.
+    const separator = cleanUrl.includes("?") ? "&" : "?";
+    img.src = cleanUrl + separator + "logo_cache=" + Date.now();
   }
 
-
-  /*
-   * 이전에 정상적으로 보였던 로고가 있으면
-   * 먼저 표시 (즉시 표시 → 사용자 경험 개선)
-   */
-  if(savedLogo){
-
-    logo.src = savedLogo;
-    logo.classList.add("logo-loaded");
-
-    /*
-     * 백그라운드에서 한번 더 유효성 검사
-     * (실패해도 기존 표시 유지)
-     */
-    const check = new Image();
-    check.onerror = function(){
-      console.warn("저장된 로고 검증 실패 (표시는 유지):", savedLogo);
-    };
-    check.src = savedLogo + (savedLogo.includes("?") ? "&" : "?") + "t=" + Date.now();
-
-  }
-
-  /*
-   * 외부에서 새 로고를 설정할 수 있도록 함수 노출
-   */
-  window.__setSearchLogo = function(url){
-    if(!url) return;
-
-    // 새 로고는 캐시 버스팅 사용
-    showLogo(url, true);
-  };
-
+  window.__setSearchLogo = setSearchLogo;
 })();
 
 async function loadSite(){
@@ -2416,8 +2351,8 @@ if(ad.type==="sns"){
    (개선: 기존 로고 유지, 새 로고는 백그라운드 검증 후 교체)
 ========================= */
 
-if(s.search_logo && typeof window.__setSearchLogo === "function"){
-  window.__setSearchLogo(s.search_logo);
+if(typeof window.__setSearchLogo === "function"){
+  window.__setSearchLogo(s.search_logo || "");
 }
 
 if(s.banner_img){
