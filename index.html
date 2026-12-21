@@ -1945,14 +1945,12 @@ function search(){
 }
 
 /* =========================
-   사이트 로고 안정화 (개선판)
+   사이트 로고 안정화 (개선판 v2)
 ========================= */
-
 (function(){
   const logo = document.getElementById("searchLogo");
   if (!logo) return;
 
-  // 기기별 localStorage에 의존하지 않고 site_settings.search_logo의 공개 URL을 사용합니다.
   let requestToken = 0;
   logo.style.display = "none";
 
@@ -1979,15 +1977,23 @@ function search(){
     };
     img.onerror = function(){
       if (token !== requestToken) return;
-      logo.removeAttribute("src");
-      logo.classList.remove("logo-loaded");
-      logo.style.display = "none";
-      console.error("사이트 로고를 불러오지 못했습니다. 관리자 > 사이트 설정에서 로고 URL과 공개 접근 권한을 확인하세요.", cleanUrl);
+      const retry = new Image();
+      retry.onload = function(){
+        if (token !== requestToken) return;
+        logo.src = retry.src;
+        logo.alt = "SmileTV 사이트 로고";
+        logo.classList.add("logo-loaded");
+      };
+      retry.onerror = function(){
+        if (token !== requestToken) return;
+        logo.removeAttribute("src");
+        logo.classList.remove("logo-loaded");
+        logo.style.display = "none";
+        console.error("사이트 로고를 불러오지 못했습니다:", cleanUrl);
+      };
+      retry.src = cleanUrl;
     };
-
-    // 공개 URL을 그대로 사용하고 캐시만 갱신합니다.
-    const separator = cleanUrl.includes("?") ? "&" : "?";
-    img.src = cleanUrl + separator + "logo_cache=" + Date.now();
+    img.src = cleanUrl;
   }
 
   window.__setSearchLogo = setSearchLogo;
