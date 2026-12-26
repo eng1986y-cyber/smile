@@ -46,7 +46,7 @@
 <meta name="google-site-verification" content="구글서치콘솔코드">
 <meta name="rating" content="general">
 <meta name="distribution" content="global">
-<meta name="theme-color" content="#87CEEB">
+
 
 <style>
 
@@ -55,23 +55,13 @@
   --main-hover:#1F793A;
   --main-light:rgba(31,136,61,0.12);
   --main-glow:rgba(31,136,61,0.30);
-
   --sub-color:#EAF6EE;
   --sub-border:#B7D9C1;
-
-  --bg-color:#F8FAF9;
-  --card-bg:#FFFFFF;
-}
-
-  /* 배경 */
   --bg-color:#f5fafe;
   --card-bg:#ffffff;
-
-  /* 텍스트 */
   --white:#111111;
   --black:#111111;
   --gray:#c9dce7;
-
 }
 
 body{
@@ -1387,6 +1377,7 @@ button:hover{
    ============================== */
 
 #searchLogo.search-logo-inside{
+  display:block;
   height:30px;
   width:auto;
   max-width:180px;
@@ -1394,14 +1385,14 @@ button:hover{
   flex-shrink:0;
   margin-left:14px;
   margin-right:8px;
-
-  /* 실제 이미지가 로드되면 JS가 logo-loaded 클래스를 추가 */
-  opacity:0;
-  transition:opacity 0.2s ease;
+  opacity:1;
+  visibility:visible;
+  transition:none;
 }
 
 #searchLogo.search-logo-inside.logo-loaded{
   opacity:1;
+  visibility:visible;
 }
 
 /* 모바일 */
@@ -1945,60 +1936,58 @@ function search(){
 }
 
 /* =========================
-   사이트 로고 안정화 (개선판 v2)
+   사이트 로고 로딩 안정화
+   - site_settings.search_logo의 공개 URL을 직접 표시
+   - 기기별 오래된 이미지 캐시 방지를 위해 요청 시 cache-buster 추가
 ========================= */
 (function(){
   const logo = document.getElementById("searchLogo");
   if (!logo) return;
 
   let requestToken = 0;
-  logo.style.display = "none";
 
   function setSearchLogo(url){
     const cleanUrl = String(url || "").trim();
     const token = ++requestToken;
 
+    logo.onload = null;
+    logo.onerror = null;
+    logo.classList.remove("logo-loaded");
+
     if (!cleanUrl) {
       logo.removeAttribute("src");
-      logo.classList.remove("logo-loaded");
       logo.style.display = "none";
       return;
     }
 
     logo.style.display = "block";
-    logo.classList.remove("logo-loaded");
+    logo.alt = "SmileTV 사이트 로고";
 
-    const img = new Image();
-    img.onload = function(){
+    const cacheBustedUrl =
+      cleanUrl + (cleanUrl.includes("?") ? "&" : "?") + "_logo_v=" + Date.now();
+
+    logo.onload = function(){
       if (token !== requestToken) return;
-      logo.src = img.src;
-      logo.alt = "SmileTV 사이트 로고";
       logo.classList.add("logo-loaded");
+      logo.style.visibility = "visible";
+      logo.style.opacity = "1";
     };
-    img.onerror = function(){
+
+    logo.onerror = function(){
       if (token !== requestToken) return;
-      const retry = new Image();
-      retry.onload = function(){
-        if (token !== requestToken) return;
-        logo.src = retry.src;
-        logo.alt = "SmileTV 사이트 로고";
-        logo.classList.add("logo-loaded");
-      };
-      retry.onerror = function(){
-        if (token !== requestToken) return;
-        logo.removeAttribute("src");
-        logo.classList.remove("logo-loaded");
-        logo.style.display = "none";
-        console.error("사이트 로고를 불러오지 못했습니다:", cleanUrl);
-      };
-      retry.src = cleanUrl;
+      logo.classList.remove("logo-loaded");
+      logo.style.display = "none";
+      console.error(
+        "[SmileTV] 사이트 로고 이미지 로드 실패. Supabase Storage 공개 URL과 파일 존재 여부를 확인하세요:",
+        cleanUrl
+      );
     };
-    img.src = cleanUrl;
+
+    logo.src = cacheBustedUrl;
   }
 
   window.__setSearchLogo = setSearchLogo;
 })();
-
 async function loadSite(){
 
   const imgBox=document.getElementById("imageAds");
@@ -2343,10 +2332,15 @@ if(ad.type==="sns"){
 
 
 
-  const { data: settings } = await supabaseClient
+  const { data: settings, error: settingsError } = await supabaseClient
     .from("site_settings")
     .select("*")
+    .eq("id", 1)
     .limit(1);
+
+  if(settingsError){
+    console.error("[SmileTV] site_settings 조회 실패:", settingsError);
+  }
 
   if(settings && settings.length>0){
 

@@ -498,7 +498,9 @@ async function loadData(){
         logoPreview.style.display = "block";
         logoPreview.onerror = () => { logoPreview.style.display = "none"; };
         logoPreview.onload = () => { logoPreview.style.display = "block"; };
-        logoPreview.src = s.search_logo;
+        logoPreview.src = s.search_logo
+          + (String(s.search_logo).includes("?") ? "&" : "?")
+          + "_preview_v=" + Date.now();
       } else {
         logoPreview.style.display = "none";
         logoPreview.removeAttribute("src");
@@ -1351,7 +1353,9 @@ async function uploadSearchLogo(input){
     preview.style.display = "none";
     alert("업로드는 완료됐지만 미리보기를 불러오지 못했습니다. Storage 공개 URL 권한을 확인하세요.");
   };
-  preview.src = imageUrl;
+  preview.src = imageUrl
+    + (imageUrl.includes("?") ? "&" : "?")
+    + "_preview_v=" + Date.now();
 
   document.getElementById("searchLogoInput").value = imageUrl;
 
